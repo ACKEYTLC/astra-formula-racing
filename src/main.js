@@ -1,3 +1,4 @@
+import {officials,classify} from './stewards.mjs'
 import {cameraRig} from './rig.js'
 import {telemetry} from './display.js'
 import {trails} from './trails.js'
@@ -5,7 +6,7 @@ import {mirrorSystem} from './finish.js'
 import {optics,reflections} from './optics.js'
 import * as T from 'three'
 import {car,paints,V} from './model.js'
-import {circuit,driver,step,grid,bots,clamp,ease,mod,outsideTime,limits} from './sim.mjs'
+import {circuit,driver,step,grid,bots,clamp,ease,mod,weatherNames,skillNames} from './sim.mjs'
 import {world,environment} from './world.js'
 import {AudioRig,rumble} from './sound.js'
 const $=id=>document.getElementById(id)
@@ -15,8 +16,9 @@ render.toneMapping=T.ACESFilmicToneMapping;render.toneMappingExposure=1.09
 const camera=new T.PerspectiveCamera(55,1,.045,2700)
 const mirrors=mirrorSystem(render),post=optics(render,camera),probe=reflections(render)
 let rig=cameraRig()
-let scene,t,light,line,effects,mode='menu',trial=false,index=0,tint=0,cam=0,angle=0,drag=null
-let config={assist:true,line:true,rumble:true,mouse:false,mute:false,manual:false,quality:2,blur:2,...JSON.parse(localStorage.astraSettings||'{}')}
+let scene,t,light,line,effects,mode='menu',trial=false,index=0,tint=6,cam=0,angle=0,drag=null
+let config={assist:true,line:true,rumble:true,mouse:false,mute:false,manual:false,quality:2,blur:2,weather:0,skill:1,strict:false,...JSON.parse(localStorage.astraSettings||'{}')}
+let officialsState,hold=0,recordKey
 let c,ai=[],raceTime=0,count=0,lapStart=0,laps=[],pb,reason='',outside=0,toast='',until=0,near=0
 let pad,keys={},lastButtons=[],lastPulse=0,mx=0,mouseGas=false,mouseBrake=false,selection=-1
 const hero=car(0,true),others=Array.from({length:7},(_,i)=>car(i+1)),sound=new AudioRig()
@@ -34,15 +36,39 @@ function load(i){
   for(let v of [hero,...others])scene.remove(v.root)
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose();if(o.material?.map?.isCanvasTexture||o.material?.userData?.disposeMap)o.material.map.dispose();if(o.isInstancedMesh)o.dispose();o.shadow?.dispose()})
  }
- index=mod(i,3);t=circuit(index);scene=new T.Scene()
+ index=mod(i,3);t=circuit(index,config.weather);scene=new T.Scene()
+ recordKey='best06-'+index+'-'+t.weather+'-'+Number(config.strict)
+ for(const model of [hero,...others])model.conditions(t)
+ updateSetup()
  light=environment(scene,t);line=world(scene,t);effects=trails(scene)
  for(let v of [hero,...others])scene.add(v.root)
  $('idx').textContent='0'+(index+1);$('marks').innerHTML=[0,1,2].map(i=>'<i class="'+(index===i?'on':'')+'"></i>').join('')
  $('venue').textContent=t.name;$('en').textContent=t.en
- $('facts').innerHTML='单圈里程<b>'+(t.L/1000).toFixed(2)+' KM</b><br>天气<b>'+t.sky+'　'+t.temp+'°C</b><br>最佳圈速<b>'+fmt(+localStorage['best'+index])+'</b>'
+ $('facts').innerHTML='单圈里程<b>'+(t.L/1000).toFixed(2)+' KM</b><br>天气<b>'+t.sky+'　'+t.temp+'°C</b><br>最佳圈速<b>'+fmt(+localStorage[recordKey])+'</b>'
  map($('route'),false)
  angle=0
 }
+function updateSetup(){
+ const options=[['weather','天气',config.weather?t.sky:'自动','T','Y'],['skill','对手',trial?'单人':skillNames[config.skill],'F','X'],['rules','判罚',config.strict?'严格':'标准','G','RS']]
+ for(const [id,name,value,key,button] of options){
+  $(id).querySelector('small').textContent=name+'  /  '+(pad?button:key)
+  $(id).querySelector('b').textContent=value
+ }
+ $('skill').disabled=trial
+}
+function changeSetup(key){
+ if(key==='weather')config.weather=mod(config.weather+1,weatherNames.length)
+ if(key==='skill'&&!trial)config.skill=mod(config.skill+1,skillNames.length)
+ if(key==='rules')config.strict=!config.strict
+ localStorage.astraSettings=JSON.stringify(config)
+ if(key==='weather')load(index)
+ else{
+  recordKey='best06-'+index+'-'+t.weather+'-'+Number(config.strict)
+  $('facts').lastChild.textContent=fmt(+localStorage[recordKey])
+  updateSetup()
+ }
+}
+for(const key of ['weather','skill','rules'])$(key).onclick=()=>changeSetup(key)
 function map(el,live){
  const ctx=el.getContext('2d'),w=el.width,h=el.height
  const xy=t.pts.filter((p,i)=>i%5===0)
@@ -66,21 +92,21 @@ function prefs(){
  resize()
 }
 function paint(i){
- tint=mod(i,6);hero.paint.color.set(paints[tint]);hero.paint.userData.pattern.value=tint
- $('paintName').textContent=['SOLAR FLARE','ION MINT','POLAR ICE','ULTRAVIOLET','HOT PULSE','ACID LIME'][tint]
+ tint=mod(i,7);hero.paint.color.set(paints[tint]);hero.paint.userData.pattern.value=tint
+ $('paintName').textContent=['SOLAR FLARE','ION MINT','POLAR ICE','ULTRAVIOLET','HOT PULSE','ACID LIME','MIDNIGHT GOLD'][tint]
  Array.from($('colors').children).forEach((b,i)=>b.classList.toggle('on',i===tint))
 }
 function type(solo){
- trial=solo;$('race').classList.toggle('active',!trial);$('trial').classList.toggle('active',trial)
+ trial=solo;updateSetup();$('race').classList.toggle('active',!trial);$('trial').classList.toggle('active',trial)
  $('start').firstChild.nodeValue=trial?'开始计时 ':'开始比赛 '
 }
 function menu(){
  clearInput()
  mode='menu';$('menu').hidden=false;$('hud').hidden=$('overlay').hidden=true
- $('facts').lastChild.textContent=fmt(+localStorage['best'+index]);angle=0
+ $('facts').lastChild.textContent=fmt(+localStorage[recordKey]);angle=0
 }
 function start(){
- clearInput();rig=cameraRig();effects(0,null);sound.init();mode='lights';c=driver();ai=trial?[]:grid();count=4.1;raceTime=lapStart=until=outside=0;reason='';laps=[];pb=+localStorage['best'+index]||0
+ clearInput();officialsState=officials(config.strict,trial,msg,invalidate);hold=.24+Math.random()*.72;rig=cameraRig();effects(0,null);sound.init();mode='lights';c=driver();ai=trial?[]:grid(config.skill);count=4.1;raceTime=lapStart=until=outside=0;reason='';laps=[];pb=+localStorage[recordKey]||0
  $('menu').hidden=$('overlay').hidden=true;$('hud').hidden=false;$('message').textContent=''
  $('lamps').innerHTML='<i></i>'.repeat(5)
  $('help').textContent=pad?'☰　暂停　　 Y / △　视角　　 X / □　回正　　 A / ×　超车':'ESC　暂停　　 C　视角　　 R　回正　　 SHIFT　超车'
@@ -119,9 +145,9 @@ function select(i){
 }
 function done(){
  mode='finish';back=menu
- let rank=ai.filter(a=>a.finished).length+1
+ let penalty=officialsState.penalty,rank=classify(c,ai,t,raceTime,penalty)
  overlay('CHEQUERED FLAG   /   '+t.en,trial?'计时成绩':'第 '+rank+' 名　/　8',[['再跑一次',start],['返回主菜单',menu]],
- '全程　 '+fmt(raceTime)+'　　 最佳　'+fmt(pb)+'\n'+laps.slice(-6).map((p,i)=>'LAP '+(Math.max(0,laps.length-6)+i+1)+'　　 '+fmt(p.time)+(p.valid?'':'　不计最佳 · '+p.reason)).join('\n'))
+ (penalty?'含罚时 +'+penalty+' s　':'全程　 ')+fmt(raceTime+penalty)+'　　 最佳　'+fmt(pb)+'\n'+laps.slice(-6).map((p,i)=>'LAP '+(Math.max(0,laps.length-6)+i+1)+'　　 '+fmt(p.time)+(p.valid?'':'　不计最佳 · '+p.reason)).join('\n'))
 }
 function invalidate(why){
  if(reason)return
@@ -129,7 +155,7 @@ function invalidate(why){
  msg('第 '+(laps.length+1)+' 圈 · '+why+' · 不计最佳圈速',2.6)
 }
 function reset(){
- c.d=c.heading=c.yawRate=c.steer=c.angle=c.lat=c.slide=c.brake=c.cut=c.request=mx=outside=0
+ c.recovery=c.d=c.heading=c.yawRate=c.steer=c.angle=c.lat=c.slide=c.brake=c.cut=c.request=mx=outside=0
  c.v=Math.min(c.v,14);c.gear=1
  if(reason)msg('已回正 · 本圈不计最佳')
  else invalidate('使用回正')
@@ -149,6 +175,9 @@ function action(k){
   if(k==='Enter'||k==='Space')start()
   if(k==='KeyA'||k==='ArrowLeft')load(index-1)
   if(k==='KeyD'||k==='ArrowRight')load(index+1)
+  if(k==='KeyT')changeSetup('weather')
+  if(k==='KeyF')changeSetup('skill')
+  if(k==='KeyG')changeSetup('rules')
   if(k==='KeyQ')paint(tint-1)
   if(k==='KeyE')paint(tint+1)
   if(['ArrowUp','ArrowDown','KeyW','KeyS'].includes(k))type(!trial)
@@ -161,7 +190,7 @@ function action(k){
   if(k==='KeyT'&&mode==='race'&&trial)done()
  }
 }
-for(let i=0;i<6;i++){
+for(let i=0;i<7;i++){
  let b=document.createElement('button');b.style.background=paints[i];b.onclick=()=>paint(i);$('colors').appendChild(b)
 }
 $('prev').onclick=()=>load(index-1);$('next').onclick=()=>load(index+1)
@@ -202,10 +231,10 @@ function input(){
  if(!pad&&old)pause()
  if(old?.index!==pad?.index||!$('device').textContent){
   $('device').textContent=pad?'手柄已连接':'键盘 / 鼠标';$('enter').textContent=pad?'A / ×':'ENTER'
-  $('legend').textContent=pad?'← →　赛道　　　 ↑ ↓　模式　　　 LB / RB　涂装　　　 ☰　设置':'← →　赛道　　 ↑ ↓　模式　　 Q / E　涂装　　 拖动　环视　　 F2　设置'
+  updateSetup();$('legend').textContent=pad?'← →　赛道　　　 ↑ ↓　模式　　　 LB / RB　涂装　　　 ☰　设置':'← →　赛道　　 ↑ ↓　模式　　 Q / E　涂装　　 拖动　环视　　 F2　设置'
  }
  let active=mode==='menu'||!$('overlay').hidden
- const codes=active?{0:'Enter',1:'Escape',4:'KeyQ',5:'KeyE',9:'Escape',12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight'}:{12:'KeyH',4:'KeyQ',5:'KeyE',2:'KeyR',3:'KeyC',9:'Escape',8:'KeyT'}
+ const codes=active?{3:'KeyT',2:'KeyF',11:'KeyG',0:'Enter',1:'Escape',4:'KeyQ',5:'KeyE',9:'Escape',12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight'}:{12:'KeyH',4:'KeyQ',5:'KeyE',2:'KeyR',3:'KeyC',9:'Escape',8:'KeyT'}
  for(let j=0;j<16;j++){if(codes[j]&&btn(j)>.5&&!lastButtons[j])action(codes[j]);lastButtons[j]=btn(j)>.5}
  let a=pad?.axes[0]||0
  a=Math.sign(a)*Math.pow(clamp((Math.abs(a)-.055)/.945),1.15)
@@ -216,7 +245,9 @@ function input(){
 }
 function tick(dt,u){
  if(mode==='lights'){
-  let old=Math.floor(count/.69);count-=dt
+  let old=Math.floor(count/.69)
+  if(old===0&&hold>0)hold-=dt
+  else count-=dt
   if(Math.floor(count/.69)<old){
    if(count<=0){mode='race';$('lamps').innerHTML='';sound.beep(1310,.52);msg('起跑',.8)}
    else{sound.beep(540,.19);$('lamps').children[4-Math.floor(count/.69)]?.classList.add('lit')}
@@ -226,15 +257,15 @@ function tick(dt,u){
  if(mode!=='race')return
  raceTime+=dt
  let prev=c.s
- step(c,t,u,dt);bots(ai,c,t,dt,raceTime)
- outside=outsideTime(outside,c.d,dt)
- if(outside>=limits.grace)invalidate('持续越界')
+ step(c,t,u,dt);bots(ai,c,t,dt,raceTime,officialsState.yellow>0)
+ officialsState.monitor(c,ai,t,dt)
+ outside=officialsState.grace
  if(c.s>=(laps.length+1)*t.L){
   let crossing=raceTime-dt*clamp((c.s-(laps.length+1)*t.L)/Math.max(.001,c.s-prev))
   let time=crossing-lapStart,valid=!reason;laps.push({time,valid,reason});lapStart=crossing
-  if(valid&&(!pb||time<pb)){localStorage['best'+index]=pb=time;msg('个人最佳　'+fmt(time),3)}
+  if(valid&&(!pb||time<pb)){localStorage[recordKey]=pb=time;msg('个人最佳　'+fmt(time),3)}
   else msg(valid?'单圈　'+fmt(time):'第 '+laps.length+' 圈 · '+reason+' · 不计最佳圈速',3)
-  reason='';outside=0
+  reason='';outside=officialsState.grace=0;officialsState.incident=false
   if(laps.length===3&&!trial)done()
  }
 }
@@ -248,8 +279,9 @@ function hud(){
  $('gear').textContent=c.gear;$('gear').style.color=c.revLimit?'#fffb70':'';$('speed').textContent=Math.round(c.v*3.6)
  $('bar').style.width=c.ers+'%';$('charge').textContent=Math.round(c.ers)+'%'
  $('br').style.width=c.brake*49+'%';$('th').style.width=c.throttle*49+'%'
- $('temp').textContent=Math.round(c.tyre)+'°C　'+(index===2?'INTER':'SLICK')+'　　'+(Math.abs(c.lat)/9.81).toFixed(1)+' G　　'+(c.revLimit?'升挡 ↑':c.boost?'超车中':c.wake>.24?'尾流':config.manual?'手动':config.assist?'辅助开':'辅助关')
+ $('temp').textContent=Math.round(c.tyre)+'°C　'+t.compound+'　　'+(Math.abs(c.lat)/9.81).toFixed(1)+' G　　'+(c.revLimit?'升挡 ↑':c.boost?'超车中':c.wake>.24?'尾流':config.manual?'手动':config.assist?'辅助开':'辅助关')
  for(let i=0;i<16;i++)$('lights').children[i].classList.toggle('lit',c.rpm>7800+411*i)
+ $('flag').textContent=officialsState.yellow?'黄旗  ·  减速  禁止超车':c.recovery?'碰撞恢复  ·  '+c.recovery.toFixed(1)+' s':officialsState.penalty?'罚时  +'+officialsState.penalty+' s':''
  $('message').textContent=until>raceTime?toast:outside>0?'驶出外沿　·　请返回赛道':c.dirty?'缓冲区　·　低抓地力':c.v>t.at(c.s+c.v*.22).limit+3&&config.line?'制动　▼':''
  $('help').hidden=raceTime>10
  map($('map'),true)
@@ -273,9 +305,9 @@ function picture(dt,u,time){
  hero.head.visible=menuView||cam!==2||!!u.look;hero.o.position.y=0;hero.o.rotation.set(0,0,0);hero.wheel.rotation.z=0
  for(let v of others)v.root.visible=false
  if(menuView){
-  let p=place(hero,[204,313,605][index],-.6,0,0,0)
-  let a=angle+[.68,.84,2.31][index]+.127*Math.sin(time*.24)-p.yaw,r=8.21
-  camera.position.copy(hero.root.position).add(V(-Math.sin(a)*r,1.32+Math.sin(time*.33)*.13+p.slope*6,-Math.cos(a)*r))
+  let p=place(hero,t.wet?12:[204,313,605][index],-.6,0,0,0)
+  let a=angle+(t.wet?1.03:[.68,.84,2.31][index])+.112*Math.sin(time*.24)-p.yaw,r=8.21
+  camera.position.copy(hero.root.position).add(V(-Math.sin(a)*r,(t.wet?.85:1.32)+Math.sin(time*.33)*.1+p.slope*6,-Math.cos(a)*r))
   camera.lookAt(hero.root.position.clone().add(V(0,.49,-.19)))
   camera.fov=2*Math.atan(4.98/camera.aspect/r)*180/Math.PI
   camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.166,-innerHeight*.045,innerWidth,innerHeight)
@@ -284,22 +316,22 @@ function picture(dt,u,time){
   camera.clearViewOffset()
   let p=place(hero,c.s,c.d,c.v,c.heading+c.slide,dt),base=hero.root.position
   
-  hero.wheel.rotation.z=-clamp(c.angle*9.3,-1.72,1.72)
+  hero.wheel.rotation.z=-clamp(c.angle*9.3,-1.22,1.22)
   hero.lamp.color.setRGB(c.brake>.16||c.ers<20&&time%1<.5?7:.35,.014,.007)
   near=0
   ai.forEach((a,i)=>{
    let dist=Math.abs(mod(a.s-c.s+t.L/2,t.L)-t.L/2)
-   if(dist>315)return
+   if(dist>315||a.finished&&a.s>3*t.L+230)return
    let v=others[i];v.root.visible=true
-   v.lamp.color.setRGB(a.v>t.at(a.s+14).limit*a.pace+.6?4:.25,.01,.01)
+   v.lamp.color.setRGB(a.braking?4:.25,.01,.01)
    near=Math.max(near,clamp(1-dist/39));place(v,a.s,a.d,a.v,0,dt)
   })
   rig(camera,cam,u.look,hero,c,p,t,dt,time)
-  line(c,config.line);effects(dt,c,p,camera,index===2?ai:null,t)
+  line(c,config.line);effects(dt,c,p,camera,t.wet?ai:null,t)
  }
  camera.updateProjectionMatrix()
  light(hero.root.position)
- probe(scene,hero);scene.userData.updateWet?.(render,camera,t.at(menuView?605:c.s),config.quality,time);if((!menuView&&cam===2&&!u.look)||!hero.mirrors[0].map)mirrors(scene,hero,time);post(scene,menuView,u.look?4:cam,t,time,c?.v||0,config.quality,config.blur)
+ probe(scene,hero);scene.userData.updateWet?.(render,camera,t.at(menuView?12:c.s),config.quality,time);if((!menuView&&cam===2&&!u.look)||!hero.mirrors[0].map)mirrors(scene,hero,time);post(scene,menuView,u.look?4:cam,t,time,c?.v||0,config.quality,config.blur)
 }
 let prev=performance.now(),acc=0,nextHud=0,lastRender=0
 function frame(now){
@@ -310,9 +342,9 @@ function frame(now){
  let on=mode==='race'||mode==='lights'
  if(on&&now>=nextHud){hud();nextHud=now+33}
  if(on&&now>lastPulse){rumble(pad,c,config.rumble);lastPulse=now+62}
- sound.run(c,on,config.mute,near,cam,index===2)
+ sound.run(c,on,config.mute,near,cam,t.wet,t.rain)
  if(on||(!$('menu').hidden&&now-lastRender>15)){picture(on?dt:0,u,now*.001);lastRender=now}
  $('load').hidden=true;requestAnimationFrame(frame)
 }
-document.body.classList.toggle('clean',!!config.clean);prefs();paint(0);load(0);menu()
+document.body.classList.toggle('clean',!!config.clean);prefs();paint(6);load(0);menu()
 requestAnimationFrame(frame)

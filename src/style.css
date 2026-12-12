@@ -71,3 +71,15 @@ article button.sel{outline:2px solid var(--ice)}article p{white-space:pre-line;l
 #overlay article:has(button:nth-of-type(9)) p{line-height:1.54;margin:.6rem 0 .9rem}
 #overlay article:has(button:nth-of-type(9)) h2{margin-bottom:.45rem}
 #overlay article:has(button:nth-of-type(9)) button{height:2.68rem}
+#setup{display:flex;gap:.42rem;margin-top:.71rem}
+#setup button{flex:1;text-align:left;padding:.53rem .63rem .46rem;background:#101d2bde;border:1px solid #b9dcff47;border-radius:.27rem}
+#setup button:hover{border-color:var(--ice);background:#253749}
+#setup button:disabled{opacity:.54;cursor:default}
+#setup small{display:block;font-size:.74rem;color:#c1ccdd;margin-bottom:.13rem}
+#setup b{font-size:.96rem}
+#setup b:after{content:'›';color:var(--ice);float:right}
+#paint{margin:1rem 0 1.1rem}
+#colors{gap:.51rem}
+#colors button{width:1.85rem}
+#flag{position:absolute;top:4%;left:50%;transform:translateX(-50%);color:#131822;background:#ffcf3e;padding:.54rem 1.18rem;border-radius:.22rem;font-size:.98rem;text-shadow:none}
+#flag:empty{display:none}

@@ -30,6 +30,7 @@ export class AudioRig{
   this.intake=layer([0,.49,.19,.71,.16,.12,.46,.12,.07,.21,.06,.11,.13],'bandpass',820,1.22)
   this.drive=layer('triangle','lowpass',2700)
   this.gears=layer('sine','bandpass',1540,1)
+  this.rain=layer('noise','bandpass',3330,1.53)
   this.wind=layer('noise','lowpass',700)
   this.road=layer('noise','bandpass',172)
   this.skid=layer('noise','bandpass',1130,9)
@@ -50,7 +51,7 @@ export class AudioRig{
   v.gain.value=level;v.gain.exponentialRampToValueAtTime(.0001,t+d)
   o.connect(v);v.connect(ctx.destination);o.start();o.stop(t+d)
  }
- run(c,on,mute,near,cam,wet){
+ run(c,on,mute,near,cam,wet,rain=0){
   this.mute=mute
   if(!this.ctx)return
   if(!c){this.master.gain.setTargetAtTime(0,this.ctx.currentTime,.035);return}
@@ -69,6 +70,7 @@ export class AudioRig{
   this.intake(.23*load,f*.994,470+f*2.77)
   this.gears(clamp(v/50)*.032,f*7.47)
   this.drive(.083*load,f*.502)
+  this.rain(rain*(inside?.077:.106)*(1+.29*Math.sin(performance.now()*.002)),0,2500+7*v)
   this.wind((inside?.27:cam===3?.61:.47)*(v/96)**2,0,390+v*8)
   this.road(v*.0036+c.kerb*.26+(c.dirty?.48:0),0,97+v*3.2)
   let slip=Math.max(c.spin,c.slip)*clamp(v/11)

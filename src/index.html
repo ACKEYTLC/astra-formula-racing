@@ -10,11 +10,16 @@
   <div id="en"></div>
   <section><canvas width="380" height="210" id="route"></canvas><div id="facts"></div></section>
   <div class="options"><button id="race" class="active">冲刺赛 <small>3 LAPS</small></button><button id="trial">计时赛 <small>SOLO</small></button></div>
+  <div id="setup">
+   <button id="weather"><small>天气</small><b></b></button>
+   <button id="skill"><small>对手</small><b></b></button>
+   <button id="rules"><small>判罚</small><b></b></button>
+  </div>
   <div id="paint"><span>赛车涂装</span><div id="colors"></div></div>
   <button id="start">开始比赛 <kbd id="enter">ENTER</kbd><i>❯❯</i></button>
  </main>
  <div id="carInfo"><small>ASTRA   •   OPEN WHEEL</small><div>AR–27 <b>/</b> <span id="paintName"></span></div></div>
- <footer><span id="legend"></span><span>BUILD　0.5　 /　 DEMO</span></footer>
+ <footer><span id="legend"></span><span>BUILD　0.6　 /　 DEMO</span></footer>
 </div>
 <div id="hud" class="layer" hidden>
  <div id="rank"><div id="pos"></div><div id="running"></div></div>
@@ -27,7 +32,7 @@
   <div id="energy"><b>ϟ ERS</b><div><i id="bar"></i></div><span id="charge"></span></div>
   <div id="temp"></div>
  </div>
- <div id="lamps"></div><div id="message"></div>
+ <div id="lamps"></div><div id="message"></div><div id="flag"></div>
  <div id="help">ESC　暂停　　 C　视角　　 R　回正　　 SHIFT　超车</div>
 </div>
 <div id="overlay" class="layer" hidden><article><small id="cap"></small><h2 id="heading"></h2><div id="panel"></div></article></div>

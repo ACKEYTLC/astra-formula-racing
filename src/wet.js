@@ -1,18 +1,19 @@
 import * as T from 'three'
 // A plane tangent to the nearest stretch of road tracks the changing grade.
 // Only the asphalt samples the mirrored view, with a roughness-dependent mip level.
-export function wetTrack(scene,road){
+export function wetTrack(scene,road,rain=0){
  const rt=new T.WebGLRenderTarget(768,432,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const mirror=new T.PerspectiveCamera(),proj=new T.Matrix4(),clip=new T.Plane()
  const original=road.onBeforeCompile
  road.customProgramCacheKey=()=> 'wet-asphalt'
  road.onBeforeCompile=shader=>{
   original(shader)
+  shader.uniforms.rainLevel={value:rain}
   shader.uniforms.wetMap={value:rt.texture}
   shader.uniforms.wetProj={value:proj}
   shader.vertexShader='uniform mat4 wetProj; varying vec4 refl;\n'+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
     refl=wetProj*modelMatrix*vec4(position,1.);`)
-  shader.fragmentShader='uniform sampler2D wetMap; varying vec4 refl;\n'+shader.fragmentShader
+  shader.fragmentShader='uniform float rainLevel; uniform sampler2D wetMap; varying vec4 refl;\n'+shader.fragmentShader
    .replace('#include <normal_fragment_begin>',`roughnessFactor = max(.22, roughnessFactor*.65);
     #include <normal_fragment_begin>`)
    .replace('#include <opaque_fragment>',`
@@ -20,9 +21,9 @@ export function wetTrack(scene,road){
     float fade=smoothstep(0.,.07,min(min(tc.x,tc.y),min(1.-tc.x,1.-tc.y)));
     vec2 grain=texture2D(normalMap,vMapUv).rg-.5;
     float slick=smoothstep(.32,.61,texture2D(roughnessMap,vMapUv*.318).r);
-    vec3 sky=textureLod(wetMap,tc+grain*.047,1.45+2.25*slick).rgb;
+    vec3 sky=textureLod(wetMap,tc+grain*.028,.76+1.97*slick).rgb;
     float fresnel=pow(1.-max(0.,dot(normalize(vViewPosition),normal)),3.);
-    outgoingLight=mix(outgoingLight*.68,sky,fade*(.12+fresnel*.54)*(.9-.48*slick));
+    outgoingLight=mix(outgoingLight*.58,sky,fade*(.19+.105*rainLevel+fresnel*.54)*(.96-.39*slick));
     #include <opaque_fragment>`)
  }
  scene.userData.target=rt

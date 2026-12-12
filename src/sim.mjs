@@ -1,3 +1,4 @@
+import {resolve} from './contact.mjs'
 import {Vector3,CatmullRomCurve3} from 'three'
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mod=(x,n)=>((x%n)+n)%n
 export const ease=(a,b,t)=>a+(b-a)*clamp(t)
@@ -10,8 +11,14 @@ export const tracks=[
  {name:'雾松高地',en:'PINE RIDGE',env:'kloppenheim_06_puresky',sky:'雨后',temp:16,mu:.83,h:25,
  points:[[0,0],[0,-201],[57,-291],[210,-337],[340,-468],[460,-444],[506,-321],[391,-207],[234,-197],[167,-140],[181,-76],[351,-18],[473,-112],[602,-156],[674,-78],[620,31],[682,136],[626,244],[467,281],[420,194],[334,148],[235,189],[210,336],[137,409],[35,352],[0,228]]}
 ]
-export function circuit(id){
- const spec=tracks[id],curve=new CatmullRomCurve3(spec.points.map(([x,z])=>new Vector3(x,0,z)),true)
+export const weatherNames=['自动','晴天','日落','雨后','小雨','暴雨']
+export const skillNames=['运动','专业','极限']
+export function circuit(id,weather=0){
+ const w=weather||id+1,skyId=Math.min(2,w-1),rain=w===5?1:w===4?.48:0
+ const spec={...tracks[id],weather:w,sky:weatherNames[w],skyId,env:tracks[skyId].env,
+  temp:[0,26,30,16,15,12][w],mu:[0,1,.96,.83,.775,.68][w],wet:w>=3,rain,
+  compound:w===5?'WET':w>=3?'INTER':'SLICK'}
+ const curve=new CatmullRomCurve3(spec.points.map(([x,z])=>new Vector3(x,0,z)),true)
  curve.arcLengthDivisions=5000
  const L=curve.getLength(), N=Math.round(L/2),ds=L/N,pts=[]
  for(let i=0;i<N;i++){
@@ -46,7 +53,7 @@ export function outsideTime(seconds,d,dt){
  return Math.abs(d)>limits.edge+limits.halfTrack?seconds+dt:0
 }
 export function driver(){
- return {s:0,d:0,v:0,steer:0,heading:0,yawRate:0,throttle:0,brake:0,lat:0,acc:0,slip:0,gear:1,rpm:4200,cut:0,ers:100,boost:false,kerb:0,impact:0,dirty:false,tyre:82,shift:0,wake:0,angle:0,weight:0,spin:0,slide:0,load:0,request:0,revLimit:false}
+ return {s:0,d:0,v:0,steer:0,heading:0,yawRate:0,throttle:0,brake:0,lat:0,acc:0,slip:0,gear:1,rpm:4200,cut:0,ers:100,boost:false,kerb:0,impact:0,recovery:0,dirty:false,tyre:82,shift:0,wake:0,angle:0,weight:0,spin:0,slide:0,load:0,request:0,revLimit:false}
 }
 export function step(c,t,u,dt){
  const road=t.at(c.s),off=Math.abs(c.d),v=c.v
@@ -56,7 +63,8 @@ export function step(c,t,u,dt){
  const reversing=c.steer*u.steer<0
  const rate=reversing?36:!u.steer?29:u.analog?27:19-5*clamp(v/86)
  c.steer=ease(c.steer,u.steer,dt*rate)
- c.throttle=ease(c.throttle,u.gas,dt*(u.gas>c.throttle?30:41))
+ c.recovery=Math.max(0,c.recovery-dt)
+ c.throttle=ease(c.throttle,c.recovery&&v>8?0:u.gas,dt*(u.gas>c.throttle?30:41))
  c.brake=ease(c.brake,u.brake,dt*42)
  c.boost=u.boost&&c.ers>.3&&c.throttle>.55&&v>14&&c.brake<.1
  c.ers=clamp(c.ers+dt*(c.boost?-15:1+c.brake*12),0,100)
@@ -86,7 +94,7 @@ export function step(c,t,u,dt){
  c.spin=ease(c.spin,clamp((drive-gripRear)*.25),dt*13)
  const demand=Math.min(drive,gripRear)-c.brake*grip*1.16
  // Rolling resistance builds with speed so a stationary car can always pull out of the runoff.
- const drag=.00109*v*v*(1-.23*c.wake)+(.44+(1-c.throttle)*2.85)*clamp(v/5)+(grass?Math.min(6,.31*v)+v*.17:0)
+ const drag=.00109*v*v*(1-.23*c.wake)+(.44+(1-c.throttle)*2.85)*clamp(v/5)+(grass?Math.min(6,.31*v)+v*.17+Math.max(0,v-17)*1.25:0)
  let long=clamp(demand,-grip*1.055,grip*.88)
  let maxLat=Math.sqrt(Math.max(0,grip*grip-long*long*(long<0?.62:.55)))
  let angle=c.steer*Math.min(.49,3.55*(grip*1.24)/(v*v+34))
@@ -115,48 +123,84 @@ export function step(c,t,u,dt){
  c.s+=Math.cos(c.heading)*v*dt/(1-road.k*c.d)
  c.tyre+=dt*(Math.abs(c.lat)*.045+c.slip*2+c.brake*.72-(c.tyre-(t.temp+44))*.035)
  c.impact=Math.max(0,c.impact-dt*3)
- if(Math.abs(c.d)>12.15){let side=Math.sign(c.d);c.impact=clamp(.23+Math.abs(Math.sin(c.heading)*v)/18);c.d=side*12.12;c.heading=-side*.115;c.v*=.83-c.impact*.33;c.yawRate=0}
+ const envelope=1.055*Math.abs(Math.cos(c.heading+c.slide))+2.84*Math.abs(Math.sin(c.heading+c.slide))
+ if(Math.abs(c.d)>12.89-envelope){
+  const side=Math.sign(c.d)
+  c.d=side*(12.88-envelope)
+  // Once pointing inwards, let the rear slide clear of the wall without another impact.
+  if(c.heading*side>=0){
+   c.impact=clamp(.23+Math.abs(Math.sin(c.heading)*v)/18)
+   c.d=side*Math.min(Math.abs(c.d),11.18);c.heading=-side*.134
+   if(c.impact>.45)c.recovery=2
+   c.v=Math.min(8,c.v*(.64-c.impact*.33));c.yawRate=c.slide=0
+  }
+ }
 }
 
-export function grid(){
- return ['V. KATO','L. COSTA','S. PARK','M. VEGA','N. FISCHER','T. CHEN','A. ROSSI'].map((name,i)=>({name,s:i<5?35-i*7:28-i*7,d:(i<5?i:i+1)%2?-2.6:2.6,v:0,pace:.975-.022*i,delay:.22+i*.039,finished:0,yieldSide:0}))
+export function grid(skill=1){
+ return ['V. KATO','L. COSTA','S. PARK','M. VEGA','N. FISCHER','T. CHEN','A. ROSSI'].map((name,i)=>({
+  name,s:i<5?35-i*7:28-i*7,d:(i<5?i:i+1)%2?-2.6:2.6,v:0,
+  pace:[.927,.991,1.063][skill]-[0,.012,.028,.019,.036,.061,.047][i],
+  skill,delay:[.26,.158,.117][skill]+.017*(i*3%7),finished:0,yieldSide:0,ers:100,
+  lane:0,commit:0,attack:false,braking:false,defend:i%2===0?1:-1
+ }))
 }
-export function bots(ai,c,t,dt,time){
+export function bots(ai,c,t,dt,time,yellow=false){
  let wake=0
+ const field=[...ai,c]
  for(let a of ai){
   if(time<a.delay)continue
-  let p=t.at(a.s),speed=p.limit*a.pace,goal=p.ideal
-  for(let b of [...ai,c]){
+  let p=t.at(a.s),speed=Math.min(94,p.limit*a.pace),goal=p.ideal
+  let closest=Infinity,rival=null,tow=0,threat=false
+  for(let b of field){
    let gap=mod(b.s-a.s+t.L/2,t.L)-t.L/2
-   if(a===b||gap<=0||gap>28)continue
-   if(Math.abs(goal-b.d)<2.65)goal=clamp(b.d+(a.d>b.d?3.4:-3.4),-5,5)
-   if(gap<10&&Math.abs(a.d-b.d)<2.25)speed=Math.min(speed,b.v*(gap<6?.86:1))
+   if(a===b||b.finished)continue
+   if(gap<0&&gap>-24&&gap<-7&&b.v>a.v+1.5)threat=true
+   if(gap<=0||gap>58)continue
+   if(gap<closest){closest=gap;rival=b}
+   tow=Math.max(tow,clamp(1-Math.abs(a.d-b.d)/3)*clamp((58-gap)/36))
+   if(gap<9.5&&Math.abs(a.d-b.d)<2.3)speed=Math.min(speed,b.v*(gap<6?.82:.99))
+   if(yellow&&gap<26&&b.v>9)speed=Math.min(speed,b.v*.96)
   }
+  // Pick an open lane once per pass, instead of weaving across the car in front.
+  a.commit=Math.max(0,a.commit-dt)
+  if(!yellow&&rival&&closest<24&&Math.abs(a.d-rival.d)<2.7&&!a.commit&&time>.65){
+   const inside=Math.sign(t.at(a.s+Math.max(25,a.v*.84)).k)||a.defend
+   let best=-Infinity
+   for(const side of [-1,1]){
+    const lane=clamp(rival.d+side*3.25,-5.7,5.7)
+    if(Math.abs(lane-rival.d)<2.55)continue
+    let score=(inside===side?.95:0)-.38*Math.abs(a.d-lane)
+    for(const b of field)if(b!==a&&b!==rival&&Math.abs(b.d-lane)<2.55&&Math.abs(mod(b.s-a.s+t.L/2,t.L)-t.L/2)<13)score-=8
+    if(score>best){best=score;a.lane=lane}
+   }
+   if(best>-6)a.commit=.96+.14*a.skill
+  }
+  if(a.commit&&!yellow)goal=a.lane
+  else if(threat&&a.skill&&!yellow&&Math.abs(p.k)<.007)goal=clamp(goal+a.defend*1.4,-4,4)
+  if(yellow){speed=Math.min(speed,42);goal=a.d}
   // Hold a line while alongside. Stay clear after an impact until the cars separate.
-  let rel=mod(c.s-a.s+t.L/2,t.L)-t.L/2
+  let rel=c.finished?Infinity:mod(c.s-a.s+t.L/2,t.L)-t.L/2
   if(Math.abs(rel)>12)a.yieldSide=0
   if(Math.abs(rel)<5.6&&Math.abs(a.d-c.d)>1.8&&!a.yieldSide)a.yieldSide=Math.sign(a.d-c.d)
   if(a.yieldSide&&Math.abs(rel)<12){
    let pass=c.d+a.yieldSide*3.42
    goal=clamp(a.yieldSide>0?Math.max(goal,pass):Math.min(goal,pass),-5.95,5.95)
   }
-  a.d+=clamp((goal-a.d)*dt*1.55*clamp(time/3),-5.4*dt,5.4*dt)
-  a.v+=clamp(speed-a.v,-26*dt,dt*(Math.min(13.3,820/(5+a.v))*a.pace-.00107*a.v**2))
+  for(const b of ai)if(b!==a&&Math.abs(mod(b.s-a.s+t.L/2,t.L)-t.L/2)<5.4){
+   goal=a.d>b.d?Math.max(goal,b.d+2.4):Math.min(goal,b.d-2.4)
+  }
+  a.d+=clamp((clamp(goal,-6,6)-a.d)*dt*2.37*clamp(time/1.55),-6*dt,6*dt)
+  a.braking=speed<a.v-.6
+  a.attack=!!(a.skill&&!yellow&&a.ers>5&&a.v>36&&speed>a.v+5&&(closest<48||threat||a.ers>75))
+  a.ers=clamp(a.ers+dt*(a.attack?-15:a.braking?11:1),0,100)
+  const drive=Math.min(18.2*t.mu,Math.min(17.3,1005/(5+a.v))*a.pace*(a.attack?1.31:1))-.0011*a.v**2*(1-.2*tow)-.5
+  a.v+=clamp(speed-a.v,-(23+.0033*a.v*a.v)*t.mu*dt,dt*drive)
   a.s+=dt*a.v
   let dist=mod(c.s-a.s+t.L/2,t.L)-t.L/2,side=c.d-a.d
   if(dist<0&&dist>-49)wake=Math.max(wake,clamp((dist+49)/34)*clamp(1-Math.abs(side)/2.9)*clamp((c.v-27)/38))
-  if(Math.abs(dist)<5.05&&Math.abs(side)<2.06){
-   a.yieldSide=Math.sign(-side)||1
-   if(Math.abs(dist)>4.5){
-    if(dist<0){c.s-=5.12+dist;c.v=Math.min(c.v,a.v*.935)}
-    else{a.s-=5.12-dist;a.v=Math.min(a.v,c.v*.926)}
-   }else{
-    let push=(2.16-Math.abs(side))*Math.sign(side||1)
-    c.d+=push*.52;a.d-=push*.48;c.heading+=push*.067
-   }
-   c.impact=Math.max(c.impact,clamp(.24+Math.abs(c.v-a.v)*.029))
-  }
-  if(!a.finished&&a.s>=t.L*3)a.finished=time
  }
+ resolve(field,c,t)
+ for(const a of ai)if(!a.finished&&a.s>=t.L*3)a.finished=time
  c.wake=ease(c.wake,wake,dt*5)
 }

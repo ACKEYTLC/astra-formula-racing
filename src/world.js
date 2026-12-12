@@ -14,11 +14,14 @@ function texture(file){
  return cache[file]
 }
 export function environment(scene,t){
- const id=t.id,spec=[['#c3dbf3','#eefaff','#fff1d6',3.75,1.19],['#ffc293','#ffe4ef','#ffb471',3.48,1.01],['#b4c9da','#e3f0ff','#fff2d9',1.6,.89]][id]
+ const id=t.skyId,spec=[['#c3dbf3','#eefaff','#fff1d6',3.75,1.19],['#ffc293','#ffe4ef','#ffb471',3.48,1.01],['#b4c9da','#e3f0ff','#fff2d9',1.6,.89]][id]
+ const storm=t.rain
  scene.background=new T.Color(spec[0])
- scene.fog=new T.FogExp2(spec[0],id===2?.00203:id===1?.00163:.00136)
+ scene.fog=new T.FogExp2(storm?0x8597a7:spec[0],storm?.00215+storm*.0029:id===2?.00203:id===1?.00163:.00136)
  let hemi=new T.HemisphereLight(spec[1],0x8d8382,id===1?1.04:1.47)
- let sun=new T.DirectionalLight(spec[2],spec[3])
+ let sun=new T.DirectionalLight(spec[2],spec[3]*(1-storm*.76))
+ const rim=new T.DirectionalLight(id===1?0xffd8a0:0xe1f0ff,.67+storm*.68)
+ rim.position.set(-4,2.8,-3);scene.add(rim)
  scene.add(hemi,sun,sun.target)
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:190})
@@ -29,7 +32,8 @@ export function environment(scene,t){
   scene.background=scene.environment=hdr
   if(id===1)scene.backgroundRotation.y=scene.environmentRotation.y=2.01
   scene.environmentIntensity=[.58,.39,.48][id]
-  scene.backgroundIntensity=spec[4]
+  scene.backgroundIntensity=spec[4]*(1-.64*storm)
+  scene.backgroundBlurriness=storm*.38
  }
  if(cache[t.env])setSky(cache[t.env])
  else new HDRLoader().load('assets/'+t.env+'.hdr',h=>{h.mapping=T.EquirectangularReflectionMapping;cache[t.env]=h;setSky(h)})
@@ -57,7 +61,7 @@ export function world(scene,t){
     diffuseColor.rgb *= 1. - groove*.36;
   `)
  }
- if(id===2)wetTrack(scene,road)
+ if(t.wet)wetTrack(scene,road,t.rain)
  const land=mat([0x99ad6f,0xd79a78,0x708065][id],0,1,{map:green,side:T.DoubleSide})
  const rubber=mat(0x111012,0,.57,{opacity:.42,transparent:true,depthWrite:false,map:canvas(256,1024,(c,w,h)=>{
   for(let j=0;j<16000;j++){let x=rand()*256;c.fillStyle='rgba(48,44,49,'+(.125*rand()*Math.sin(x*Math.PI/256))+')';c.fillRect(x,rand()*h,1+rand()*6,18+rand()*144)}
@@ -232,6 +236,7 @@ export function world(scene,t){
  fans.colorSpace=T.SRGBColorSpace;fans.anisotropy=12;fans.wrapS=T.RepeatWrapping
  const crowd=mat(0xcaC9c6,0,.96,{map:fans,side:T.DoubleSide})
  crowd.userData.disposeMap=true
+ const bayLed=new T.MeshBasicMaterial({color:new T.Color(3.4,3.62,3.87)})
  for(let i=-4;i<=4;i++){
   let o=group(i*28)
   box(o,aged,22,2.6,0,14,8,27.96)
@@ -247,7 +252,10 @@ export function world(scene,t){
    for(let y of [1.44,2.06,2.68,3.3,3.92])box(o,steel,14.838,y,j*4,.043,.047,3.65)
    box(o,glass,14.844,2.337,j*4,.048,.501,3.43)
    }
-   box(o,i%3?red:blue,14.8,4.78,j*4,.19,.443,3.97)
+   box(o,i%3?red:blue,14.8,4.78,j*4,.19,.243,3.97)
+   box(o,bayLed,14.68,4.29,j*4,.13,.058,2.51)
+   box(o,steel,14.685,3,j*4-1.943,.2,3.7,.15)
+   plane(o,label(String(32+7*i-j).padStart(2,"0")+"  PIT","#f9fafc","#0d2132",155),14.52,4.89,j*4,1.92,.57,-Math.PI/2)
   }
   plane(o,i%2?ad:banner,14.7,5.65,0,12,1.17,-Math.PI/2)
   box(o,light,-22,13.66,0,18,.279,28).rotation.z=-.102

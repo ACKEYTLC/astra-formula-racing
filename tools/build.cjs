@@ -6,7 +6,7 @@ for(const doc of ['试玩说明.md','素材来源.md']){
 }
 fs.mkdirSync(out,{recursive:true})
 for(const f of ['index.html','style.css','desktop.cjs'])fs.copyFileSync('src/'+f,out+f)
-fs.writeFileSync(out+'package.json',JSON.stringify({name:'astra-racing',version:'0.5.0',main:'desktop.cjs'}))
+fs.writeFileSync(out+'package.json',JSON.stringify({name:'astra-racing',version:'0.6.0',main:'desktop.cjs'}))
 fs.cpSync('assets',out+'assets',{recursive:true})
 for(const [name,path] of [['barlow','barlow-latin-700-normal'],['cond','barlow-condensed-latin-800-italic']]){
  const dir='node_modules/@fontsource/'+(name==='cond'?'barlow-condensed':'barlow')

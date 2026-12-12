@@ -6,9 +6,9 @@
 
 ASTRA 是一款原创方程式赛车游戏。你可以和 7 名电脑车手争夺三圈冲刺赛的冠军，也可以独自上赛道，找出每个弯能再晚一点刹车的位置。
 
-**[下载 Windows 试玩版 v0.5.0](https://github.com/ACKEYTLC/astra-formula-racing/releases/download/v0.5.0/ASTRA-v0.5.0-Windows-x64.zip)**　·　[14 秒驾驶演示（MP4，含游戏原声）](https://github.com/ACKEYTLC/astra-formula-racing/releases/download/v0.5.0/ASTRA-05.mp4)　·　[完整操作说明](试玩说明.md)　·　[版本记录](https://github.com/ACKEYTLC/astra-formula-racing/releases)
+**[下载 Windows 试玩版 v0.6.0](https://github.com/ACKEYTLC/astra-formula-racing/releases/download/v0.6.0/ASTRA-v0.6.0-Windows-x64.zip)**　·　[17 秒驾驶演示（MP4，含游戏原声）](https://github.com/ACKEYTLC/astra-formula-racing/releases/download/v0.6.0/ASTRA-06.mp4)　·　[完整操作说明](试玩说明.md)　·　[版本记录](https://github.com/ACKEYTLC/astra-formula-racing/releases)
 
-![澄海湾驾驶舱视角，方向盘显示实时速度、转速、挡位和剩余能量](实机截图/blurDriver.jpg)
+![澄海湾驾驶舱视角，方向盘显示实时速度、转速、挡位和剩余能量](实机截图/storm.jpg)
 
 ## 第一次上赛道
 
@@ -38,6 +38,22 @@ ASTRA 是一款原创方程式赛车游戏。你可以和 7 名电脑车手争�
 
 按键表采用标准手柄映射。震动使用 Gamepad API 的 `dual-rumble`，实际支持取决于设备、连接方式和驱动。已用模拟手柄验证输入、震动指令和断开暂停。尚未逐款实测实体手柄，也未实现自适应扳机或方向盘力反馈。
 
+## 天气和比赛设置
+
+![雨后的维修区与全雨胎](实机截图/pit.jpg)
+
+主菜单的三个按钮可直接点选。赛前选好天气、难度和判罚，同一赛道也能跑出不同的节奏。
+
+| 设置 | 键盘 | 手柄 | 可选项目 |
+| --- | --- | --- | --- |
+| 天气 | T | Y / △ | 自动、晴天、日落、雨后、小雨、暴雨 |
+| 对手 | F | X / □ | 运动、专业、极限 |
+| 判罚 | G | 按下右摇杆 | 标准、严格 |
+
+晴天和日落使用光头胎，雨后与小雨切换半雨胎，暴雨使用全雨胎。下雨时，镜头的水斑会随气流改变，前车带起的水雾会遮挡视线。湿地的制动距离更长。对手会寻找超车空间、利用尾流、管理 ERS，并在受到追击时防守。
+
+![车顶镜头与湿地争位](实机截图/roof06.jpg)
+
 ## 三条赛道
 
 ![澄海湾发车区，八车冲刺赛](实机截图/startLights.jpg)
@@ -52,11 +68,11 @@ ASTRA 是一款原创方程式赛车游戏。你可以和 7 名电脑车手争�
 
 ## 车辆与计时
 
-- 六款涂装，主菜单用肩键或 Q / E 切换。拖动鼠标可以环绕赛车查看细节。
+- 七款涂装，主菜单用肩键或 Q / E 切换。拖动鼠标可以环绕赛车查看细节。
 - 跟车、车顶、驾驶舱、鼻翼四种视角。周边运动模糊可选强、标准或关闭。
 - 车辆以 120 Hz 更新，简化模拟轮胎温度、载荷转移、空气下压力与刹车和转向共用的抓地力。引擎声、风噪和轮胎摩擦声实时合成。
 - 直道上跟车可以获得尾流。车速超过约 50 km/h 后深踩油门，按住超车键释放 ERS。制动时回收能量。
-- 压路肩和偏离引导线不会取消成绩。持续越过外沿至少 0.4 秒或使用回正，当圈不计个人最佳，比赛圈数照常计算。成绩和设置保存在本机。
+- 标准判罚允许压路肩和偏离引导线。持续越过外沿至少 0.4 秒或使用回正，当圈不计个人最佳，比赛圈数照常计算。严格判罚按四轮出白线估算越界，第三次出示黑白旗，第四次罚 5 秒，黄旗下违规超车也会加罚。比赛有辅助发车及简化黄旗流程。个人最佳按赛道、天气和判罚模式分别存储在本机。
 
 ## 从源码运行
 
@@ -71,6 +87,8 @@ npm start
 
 首次启动会下载 Electron 38.2.0 的 Windows x64 运行时并核验 SHA-256。后续可以离线启动。使用 `npm run build` 重新构建，`npm test` 运行驾驶、计时、菜单和模拟手柄测试，测试需要本机安装 Chrome。
 
-赛车、赛道、物理与声音代码位于 [src](src)。[赛车模型](model-source/AR27-v04.glb) 可在 Blender 中打开。实时涂装、仪表与后视镜由游戏驱动。贴图、模型和依赖的来源见[素材与许可](素材来源.md)。
+赛车、赛道、物理与声音代码位于 [src](src)。[赛车模型](model-source/AR27-v06.glb) 可在 Blender 中打开。实时涂装、仪表与后视镜由游戏驱动。贴图、模型和依赖的来源见[素材与许可](素材来源.md)。
+
+赛规设计参考 [EA SPORTS F1 25 的比赛设置](https://forums.ea.com/t5/s/tghpe58374/attachments/tghpe58374/f1-games-game-info-hub-en/61/4/Data%20Output%20from%20F1%2025%20v3.pdf)、[F1 旗语说明](https://www.formula1.com/en/latest/article/the-beginners-guide-to-formula-1-flags.T5DqOqbWI6S4Va8Y5yMld) 和 [FIA 2025 驾驶标准指南](https://www.fia.com/sites/default/files/f1_driving_standards_guidelines_version_4.1_feb_20_2025.pdf)。本游戏是独立原创项目，判罚经过简化，与上述机构无隶属关系。
 
 这是单人试玩版，暂未包含联网对战、维修站策略和生涯模式。欢迎在 [Issues](https://github.com/ACKEYTLC/astra-formula-racing/issues) 反馈赛道、视角、操作设备和复现步骤。

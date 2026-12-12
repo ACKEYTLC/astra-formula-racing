@@ -30,7 +30,7 @@ window.checkLaps=()=>{
  c.v=0;move(10.6,48);finishLap()
  reset();finishLap()
  finishLap()
- localStorage.removeItem('best'+index);menu();type(false)
+ localStorage.removeItem(recordKey);menu();type(false)
  return cases
 }
 `
@@ -62,7 +62,7 @@ try{
   navigator.getGamepads=()=>[window.testPad]
   window.testPad.buttons[0].value=1;window.testPad.buttons[7].value=.9
  })
- await p.waitForTimeout(6050)
+ await p.waitForTimeout(7350)
  await p.evaluate(()=>{window.testPad.axes[0]=-.63})
  await p.waitForTimeout(350)
  let result=await p.evaluate(()=>({...window.state(),vibrations:window.vibrations}));console.log(result)

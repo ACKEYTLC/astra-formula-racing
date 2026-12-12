@@ -1,9 +1,11 @@
 import * as T from 'three'
 export function livery(material,id){
  const variation=material.userData.pattern={value:id}
+ const moisture=material.userData.moisture={value:0}
  material.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;')
   shader.uniforms.pattern=variation
+  shader.uniforms.moisture=moisture
   shader.fragmentShader='uniform float pattern; varying vec3 localPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   float x=abs(localPos.x), y=localPos.y,z=localPos.z;
   vec3 ink=vec3(.007,.011,.018), ice=vec3(.44,.98,.88);
@@ -73,7 +75,33 @@ export function livery(material,id){
     if(trim<.029)diffuseColor.rgb=ink;
     else if(trim<.036)diffuseColor.rgb=ice;
   }
+  if(pattern>5.5&&pattern<6.5){
+   if(distance(diffuseColor.rgb,ice)<.21)diffuseColor.rgb=vec3(.98,.52,.044);
+   vec3 gold=vec3(1.,.48,.016),crimson=vec3(.81,.021,.009);
+   if((z< -1.95&&x<.193&&y>.16)||(z>.42&&z<.81&&y>.893))diffuseColor.rgb=gold;
+   float slash=y-.53+.26*abs(z-.74)+.22*x;
+   if(z>.06&&z<1.72&&y>.38){
+     float ridge=y-.916+.38*abs(z-.884)+.22*x;
+     if(abs(ridge)<.073&&x<.39)diffuseColor.rgb=ridge>.047?gold:crimson;
+     if(x>.42&&abs(slash)<.045)diffuseColor.rgb=gold;
+   }
+   if(x>.91&&y<.175)diffuseColor.rgb=gold;
+  }
   `)
+  shader.fragmentShader='uniform float moisture;\n'+shader.fragmentShader.replace('#include <clearcoat_normal_fragment_maps>',`#include <clearcoat_normal_fragment_maps>
+    if(moisture>.01){
+      vec2 beadUV=vec2(localPos.z+.18*localPos.y,localPos.x*.81+localPos.y)*68.;
+      vec2 cell=floor(beadUV);
+      float randD=fract(52.982*fract(dot(cell,vec2(.06711,.005837))));
+      vec2 q=fract(beadUV)-.5+.42*(vec2(randD,fract(randD*23.35))-.5);
+      float r=length(q)/(.038+.179*randD*randD);
+      float bubble=1.-smoothstep(.66,1.,r);
+      float strength=moisture*(1.-smoothstep(4.,14.,length(vViewPosition)));
+      vec3 bump=vec3(q*4.7,0.)*strength*bubble;
+      normal=normalize(normal+bump);
+      clearcoatNormal=normalize(clearcoatNormal+bump);
+      diffuseColor.rgb+=strength*vec3(.39,.48,.56)*exp(-abs(r-.77)*14.)*max(0.,.22-4.*q.y);
+    }`)
  }
 }
 export function grainTexture(canvas){
