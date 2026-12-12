@@ -1,0 +1,22 @@
+{
+  "name": "astra-racing",
+  "version": "0.5.0",
+  "description": "ASTRA Formula Racing offline demo",
+  "main": "src/desktop.cjs",
+  "scripts": {
+    "test": "node tools/build.cjs && node tools/controltest.mjs && node tools/handling.mjs && node tools/verify.cjs && node tools/resume.cjs",
+    "build": "node tools/build.cjs",
+    "start": "node tools/runtime.cjs && node tools/build.cjs && .\\Astra\\Astra.exe"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
+    "three": "^0.180.0"
+  }
+}

@@ -1,0 +1,46 @@
+const {chromium,_electron}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict')
+const baseline=process.argv.includes('--baseline')
+const desktop=process.argv.includes('--desktop')
+;(async()=>{
+const browser=desktop?await _electron.launch({executablePath:path.resolve('Astra/Astra.exe'),args:['--user-data-dir='+path.resolve('check/resume-profile')]}):await chromium.launch({channel:'chrome',args:['--allow-file-access-from-files','--autoplay-policy=no-user-gesture-required']})
+try{
+ const p=desktop?await browser.firstWindow():await browser.newPage({viewport:{width:1280,height:720}})
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
+ if(!desktop)await p.goto(require('url').pathToFileURL(path.resolve('Astra/resources/app/index.html')).href)
+ const press=k=>p.keyboard.press(k),wait=ms=>p.waitForTimeout(ms)
+ const speed=async()=>Number(await p.locator('#speed').innerText())
+ const start=async()=>{await p.waitForSelector('#lamps:empty',{state:'attached',timeout:20000});await wait(140)}
+ async function check(label){
+   await wait(900)
+   const v=await speed(),br=await p.locator('#br').evaluate(e=>e.style.width)
+   console.log(label,v,'km/h','brake',br)
+   if(!baseline)assert(v>17&&parseFloat(br)<.2,label)
+ }
+ await p.waitForSelector('#load',{state:'hidden'})
+ await p.locator('#trial').click();await press('Enter');await start()
+ await press('Escape')
+ await p.keyboard.down('Space')
+ await p.keyboard.down('w');await check('Confirm resume with Space held, press W')
+ await p.keyboard.up('w');await p.keyboard.up('Space')
+ await p.keyboard.down('s');await wait(1200);await p.keyboard.up('s')
+ // Simulate losing an up-event when the user opens the menu before releasing RMB.
+ await p.evaluate(()=>document.querySelector('#view').dispatchEvent(new MouseEvent('mousedown',{bubbles:true,buttons:2,button:2})))
+ await press('Escape');await press('Escape')
+ await p.keyboard.down('w');await check('Resume after missing mouse-up, press W');await p.keyboard.up('w')
+ await p.keyboard.down('s');await wait(1300);await press('Escape');await p.keyboard.up('s')
+ await p.locator('#panel button').nth(2).click();await p.locator('#panel button').first().click()
+ await p.locator('#panel button').first().click()
+ await p.mouse.move(500,400);await p.mouse.down();await check('Settings to Continue, mouse throttle');await p.mouse.up()
+ await press('Escape');await p.locator('#panel button').last().click()
+ await p.locator('#start').click();await p.keyboard.down('w');await start();await check('Menu then new session, hold W');await p.keyboard.up('w')
+ await press('Escape');await p.locator('#panel button').nth(1).click()
+ await press('Escape');await press('Escape');await start()
+ await p.evaluate(()=>{window.fake={index:0,id:'Test',axes:[0],buttons:Array.from({length:16},()=>({value:0}))};navigator.getGamepads=()=>[fake]})
+ await press('Escape')
+ await p.evaluate(()=>{fake.buttons[0].value=1;fake.buttons[7].value=1})
+ await check('Restart, pause on lights, resume with controller')
+ console.log('errors',errors);assert.equal(errors.length,0)
+}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ASTRA — Formula Racing</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<canvas id="view"></canvas><div id="vignette"></div>
+<div id="menu" class="layer">
+ <header><div class="brand"><svg viewBox="0 0 80 44"><path fill="currentColor" d="M0 42 36 2h16L17 42zm24 0L57 4l21 38H60L54 30l-10 12z"/></svg>ASTRA<span></span><small>FORMULA<br>RACING</small></div>
+ <nav><span id="device"></span><button id="sound" title="切换声音 M"></button><button id="prefs" title="驾驶设置 F2">⚙</button><button id="quit" title="退出游戏">×</button></nav></header>
+ <main>
+  <div class="eyebrow"><b id="idx"></b> <em>/ 03</em><div id="marks"></div></div>
+  <div id="title"><h1 id="venue"></h1><button id="prev">‹</button><button id="next">›</button></div>
+  <div id="en"></div>
+  <section><canvas width="380" height="210" id="route"></canvas><div id="facts"></div></section>
+  <div class="options"><button id="race" class="active">冲刺赛 <small>3 LAPS</small></button><button id="trial">计时赛 <small>SOLO</small></button></div>
+  <div id="paint"><span>赛车涂装</span><div id="colors"></div></div>
+  <button id="start">开始比赛 <kbd id="enter">ENTER</kbd><i>❯❯</i></button>
+ </main>
+ <div id="carInfo"><small>ASTRA   •   OPEN WHEEL</small><div>AR–27 <b>/</b> <span id="paintName"></span></div></div>
+ <footer><span id="legend"></span><span>BUILD　0.5　 /　 DEMO</span></footer>
+</div>
+<div id="hud" class="layer" hidden>
+ <div id="rank"><div id="pos"></div><div id="running"></div></div>
+ <div id="clock"><div id="lap"></div><div id="timer"></div><div id="best"></div></div>
+ <canvas id="map" width="550" height="390"></canvas>
+ <div id="gauge">
+  <div id="lights"></div>
+  <div id="numbers"><b id="gear"></b><strong id="speed"></strong><span>KM/H</span></div>
+  <div class="meter"><div id="br"></div><div id="th"></div></div>
+  <div id="energy"><b>ϟ ERS</b><div><i id="bar"></i></div><span id="charge"></span></div>
+  <div id="temp"></div>
+ </div>
+ <div id="lamps"></div><div id="message"></div>
+ <div id="help">ESC　暂停　　 C　视角　　 R　回正　　 SHIFT　超车</div>
+</div>
+<div id="overlay" class="layer" hidden><article><small id="cap"></small><h2 id="heading"></h2><div id="panel"></div></article></div>
+<div id="load" class="layer"><div class="brand">ASTRA</div><span>准备赛道中</span></div>
+<script src="bundle.js"></script></body></html>

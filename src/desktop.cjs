@@ -1,0 +1,13 @@
+const {app,BrowserWindow,Menu}=require('electron')
+app.commandLine.appendSwitch('force_high_performance_gpu')
+app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required')
+app.whenReady().then(()=>{
+ Menu.setApplicationMenu(null)
+ const win=new BrowserWindow({icon:require('path').join(__dirname,'assets','Astra.ico'),width:1440,height:900,minWidth:960,minHeight:540,backgroundColor:'#090e17',autoHideMenuBar:true,show:false,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true}})
+ win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+ win.webContents.on('will-navigate',e=>e.preventDefault())
+ win.webContents.on('before-input-event',(_,input)=>{if(input.key==='F11'&&input.type==='keyDown'&&!input.isAutoRepeat)win.setFullScreen(!win.isFullScreen())})
+ win.once('ready-to-show',()=>{win.maximize();win.show()})
+ win.loadFile('index.html')
+})
+app.on('window-all-closed',()=>app.quit())
